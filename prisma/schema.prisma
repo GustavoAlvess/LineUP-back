@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PerfilUsuario {
+  PARTICIPANTE
+  ORGANIZADOR
+  EQUIPE
+}
+
+enum StatusEvento {
+  RASCUNHO
+  PUBLICADO
+  AO_VIVO
+  FINALIZADO
+}
+
+enum StatusIngresso {
+  VALIDO
+  UTILIZADO
+  CANCELADO
+}
+
+enum ResultadoCheckin {
+  SUCESSO
+  JA_UTILIZADO
+  TOKEN_INVALIDO
+}
+
+model Usuario {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome      String        @db.VarChar(255)
+  email     String        @unique @db.VarChar(255)
+  senhaHash String        @map("senha_hash") @db.VarChar(255)
+  perfil    PerfilUsuario @default(PARTICIPANTE)
+  criadoEm  DateTime      @default(now()) @map("criado_em")
+
+  eventosOrganizados Evento[]         @relation("OrganizadorEventos")
+  inscricoes         Inscricao[]
+  agendaFavoritos    AgendaFavorito[]
+
+  @@map("usuarios")
+}
+
+model Evento {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizadorId String       @map("organizador_id") @db.Uuid
+  titulo        String       @db.VarChar(255)
+  slug          String       @unique @db.VarChar(255)
+  descricao     String?
+  categoria     String       @db.VarChar(100)
+  bannerUrl     String?      @map("banner_url") @db.VarChar(500)
+  local         String       @db.VarChar(255)
+  dataInicio    DateTime     @map("data_inicio")
+  dataFim       DateTime     @map("data_fim")
+  status        StatusEvento @default(RASCUNHO)
+  criadoEm      DateTime     @default(now()) @map("criado_em")
+
+  organizador      Usuario           @relation("OrganizadorEventos", fields: [organizadorId], references: [id])
+  lotesIngresso    LoteIngresso[]
+  inscricoes       Inscricao[]
+  itensProgramacao ItemProgramacao[]
+  registrosCheckin RegistroCheckin[]
+
+  @@map("eventos")
+}
+
+model LoteIngresso {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventoId          String   @map("evento_id") @db.Uuid
+  nome              String   @db.VarChar(150)
+  preco             Decimal  @db.Decimal(10, 2)
+  quantidadeTotal   Int      @map("quantidade_total")
+  quantidadeVendida Int      @default(0) @map("quantidade_vendida")
+  inicioVendas      DateTime @map("inicio_vendas")
+  fimVendas         DateTime @map("fim_vendas")
+
+  evento     Evento      @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  inscricoes Inscricao[]
+
+  @@map("lotes_ingresso")
+}
+
+model Inscricao {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventoId       String         @map("evento_id") @db.Uuid
+  loteIngressoId String         @map("lote_ingresso_id") @db.Uuid
+  usuarioId      String         @map("usuario_id") @db.Uuid
+  tokenNfc       String         @unique @map("token_nfc") @db.VarChar(255)
+  status         StatusIngresso @default(VALIDO)
+  checkinEm      DateTime?      @map("checkin_em")
+  criadoEm       DateTime       @default(now()) @map("criado_em")
+
+  evento           Evento            @relation(fields: [eventoId], references: [id])
+  loteIngresso     LoteIngresso      @relation(fields: [loteIngressoId], references: [id])
+  usuario          Usuario           @relation(fields: [usuarioId], references: [id])
+  registrosCheckin RegistroCheckin[]
+
+  @@index([tokenNfc])
+  @@map("inscricoes")
+}
+
+model ItemProgramacao {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventoId             String   @map("evento_id") @db.Uuid
+  titulo               String   @db.VarChar(255)
+  palestranteOuAtracao String?  @map("palestrante_ou_atracao") @db.VarChar(255)
+  palcoOuSala          String   @map("palco_ou_sala") @db.VarChar(150)
+  horarioInicio        DateTime @map("horario_inicio")
+  horarioFim           DateTime @map("horario_fim")
+  capacidade           Int?
+
+  evento          Evento           @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  agendaFavoritos AgendaFavorito[]
+
+  @@map("itens_programacao")
+}
+
+model AgendaFavorito {
+  usuarioId         String @map("usuario_id") @db.Uuid
+  itemProgramacaoId String @map("item_programacao_id") @db.Uuid
+
+  usuario         Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  itemProgramacao ItemProgramacao @relation(fields: [itemProgramacaoId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, itemProgramacaoId])
+  @@map("agenda_favoritos")
+}
+
+model RegistroCheckin {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventoId              String?          @map("evento_id") @db.Uuid
+  inscricaoId           String?          @map("inscricao_id") @db.Uuid
+  nomePontoAcesso       String           @map("nome_ponto_acesso") @db.VarChar(150)
+  plataformaDispositivo String?          @map("plataforma_dispositivo") @db.VarChar(50)
+  resultado             ResultadoCheckin
+  lidoEm                DateTime         @default(now()) @map("lido_em")
+
+  evento    Evento?    @relation(fields: [eventoId], references: [id])
+  inscricao Inscricao? @relation(fields: [inscricaoId], references: [id], onDelete: SetNull)
+
+  @@map("registros_checkin")
+}

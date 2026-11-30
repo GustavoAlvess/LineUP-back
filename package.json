@@ -13,8 +13,6 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
     "@supabase/supabase-js": "^2.119.2",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.6",
@@ -26,11 +24,6 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14",
-    "prisma": "^7.10.1"
-  },
-  "allowScripts": {
-    "prisma@7.10.1": true,
-    "@prisma/engines@7.10.1": true
+    "nodemon": "^3.1.14"
   }
 }

@@ -3,6 +3,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { pathToFileURL } from 'node:url';
+import { statusHttpDoErro } from './lib/errors.js';
 import rotas from './routes/index.js';
 
 const app = express();
@@ -16,11 +17,7 @@ app.use(rotas);
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
 
-  const status = error.status ||
-    (error.code === 'P2002' ? 409 :
-      error.code === 'P2003' ? 409 :
-        error.code === 'P2000' || error.code === 'P2023' ? 400 :
-          error.code === 'P2025' ? 404 : 500);
+  const status = statusHttpDoErro(error);
   if (status >= 500) console.error(error);
   return res.status(status).json({
     erro: status >= 500 ? 'Erro interno do servidor.' : error.message,

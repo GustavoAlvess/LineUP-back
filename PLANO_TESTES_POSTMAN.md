@@ -2,21 +2,17 @@
 
 ## 1. Preparação
 
-1. No painel do Supabase, abra **Connect** e copie a URI do **Session pooler** do projeto de teste.
-2. Em uma rede IPv4, configure `DATABASE_URL` e `DIRECT_URL` com essa mesma URI de Session pooler, porta `5432`. A conexão Direct só é acessível em rede IPv6 ou com o add-on IPv4. Não use `localhost` e não compartilhe a senha do banco.
-3. Aplique o schema ao banco:
+1. No painel do Supabase, abra **Connect** e copie a URI do **Session pooler** do projeto de teste para `DATABASE_URL`, usando a porta `5432`. Não use `localhost` e não compartilhe a senha do banco.
+2. No pgAdmin, conecte ao banco do Supabase, abra o Query Tool e execute `sql/schema.sql` uma única vez em um schema `public` vazio. O script não apaga dados.
+
+3. Inicie a API:
 
    ```sh
-   npx prisma migrate dev --name init
-   ```
-
-4. Inicie a API:
-
-   ```sh
+   npm install
    npm run dev
    ```
 
-5. No Postman, crie um environment chamado `LineUP Supabase` com estas variáveis:
+4. No Postman, crie um environment chamado `LineUP Supabase` com estas variáveis:
 
    | Variável | Valor inicial |
    | --- | --- |
@@ -32,13 +28,13 @@
 
 Use **Authorization > Bearer Token** com a variável adequada em cada requisição protegida. Não compartilhe nem exporte o `.env` com segredos.
 
-Se o Prisma mostrar `Can't reach database server`, confirme que ambas as variáveis contêm a URI de Session pooler correta para uma rede IPv4.
+Se a API não conseguir conectar ao banco, confirme se `DATABASE_URL` contém a URI correta do Session pooler e se a senha está codificada para URL.
 
 ## 2. Disponibilidade da API
 
 | Método | URL | Esperado |
 | --- | --- | --- |
-| `GET` | `{{baseUrl}}/` | `200`, JSON com `nome: "LineUP API"` |
+| `GET` | `{{baseUrl}}/` | `200`, texto `API funcionando 🚀` |
 | `GET` | `{{baseUrl}}/health` | `200`, `{"status":"ok"}` |
 
 ## 3. Cadastro, login e perfis
@@ -230,7 +226,7 @@ Esperado: `200`, resultado `SUCESSO`. Consulte novamente `GET /ingressos/minhas-
 - Tentar check-in sem token JWT: `401`.
 - Organizador tentar validar ingresso de evento alheio: `403`.
 
-O schema deixa `RegistroCheckin.eventoId` opcional para registrar tentativas com tokens inexistentes. A migration correspondente precisa estar aplicada para esse caso.
+O SQL deixa `registros_checkin.evento_id` opcional para registrar tentativas com tokens inexistentes.
 
 ## 8. Relatórios e remoção
 

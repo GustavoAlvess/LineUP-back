@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import prisma from '../prisma.js';
+import { query } from '../db.js';
 import { httpError } from '../errors.js';
 
 function criarToken(usuario) {
@@ -32,20 +32,15 @@ async function registrar({ nome, email, senha } = {}) {
       !emailNormalizado.includes('@')) {
     throw httpError(400, 'Nome ou e-mail inválido.');
   }
-  const existente = await prisma.usuario.findUnique({ where: { email: emailNormalizado } });
-  if (existente) {
-    throw httpError(409, 'Já existe uma conta com este e-mail.');
-  }
 
-  const usuario = await prisma.usuario.create({
-    data: {
-      nome: nomeNormalizado,
-      email: emailNormalizado,
-      senhaHash: await bcrypt.hash(senha, 12),
-      perfil: 'PARTICIPANTE',
-    },
-    select: { id: true, nome: true, email: true, perfil: true },
-  });
+  const senhaHash = await bcrypt.hash(senha, 12);
+  const resultado = await query(
+    `INSERT INTO usuarios (nome, email, senha_hash)
+     VALUES ($1, $2, $3)
+     RETURNING id, nome, email, perfil`,
+    [nomeNormalizado, emailNormalizado, senhaHash],
+  );
+  const usuario = resultado.rows[0];
 
   return { token: criarToken(usuario), usuario };
 }
@@ -55,9 +50,13 @@ async function autenticar({ email, senha } = {}) {
     throw httpError(400, 'E-mail e senha são obrigatórios.');
   }
 
-  const usuario = await prisma.usuario.findUnique({
-    where: { email: email.trim().toLowerCase() },
-  });
+  const resultado = await query(
+    `SELECT id, nome, email, senha_hash AS "senhaHash", perfil
+     FROM usuarios
+     WHERE email = $1`,
+    [email.trim().toLowerCase()],
+  );
+  const usuario = resultado.rows[0];
   const senhaValida = usuario && await bcrypt.compare(senha, usuario.senhaHash);
 
   if (!senhaValida) {

@@ -1,30 +1,28 @@
 # LineUP API
 
-API REST de eventos, ingressos, programação e check-in NFC, construída com Express e Prisma.
+API REST de eventos, ingressos, programação e check-in NFC, construída com Express e PostgreSQL (`pg`).
 
 ## Configuração
 
 Crie um arquivo `.env` na raiz:
 
 ```env
-# Runtime: use a URI do Session pooler (porta 5432).
+# Use a URI do Session pooler do Supabase (porta 5432).
 DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@<POOLER_HOST>:5432/postgres"
-# Opcional: Prisma Migrate usa esta URI quando definida; caso contrário, usa DATABASE_URL.
-DIRECT_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@<POOLER_HOST>:5432/postgres"
 JWT_SECRET="uma-chave-aleatoria-longa"
 PORT=3000
 ```
 
-Copie a URI do Session pooler em **Supabase → Connect** para `DATABASE_URL`. Em redes IPv4, use essa mesma URI em `DIRECT_URL` ou deixe a variável definida apenas como `DATABASE_URL`. A conexão Direct só deve ser usada em rede IPv6 ou com o add-on IPv4. Se a senha tiver caracteres especiais, codifique-os para URL.
+Copie a URI do Session pooler em **Supabase → Connect** para `DATABASE_URL`. Se a senha tiver caracteres especiais, codifique-os para URL.
 
-Instale as dependências e crie/atualize o banco:
+Instale as dependências. No pgAdmin, conecte ao banco do Supabase, abra o Query Tool e execute `sql/schema.sql` uma única vez em um schema `public` vazio. O script não apaga dados. Depois inicie a API:
 
 ```sh
 npm install
-npx prisma generate
-npx prisma migrate dev --name init
 npm run dev
 ```
+
+O schema é administrado pelo SQL executado no pgAdmin; a API usa `pg` para acessar o PostgreSQL. Este projeto não mantém migrations automáticas.
 
 O cadastro público cria participantes. Para habilitar operações de organizador ou equipe,
 atribua `ORGANIZADOR` ou `EQUIPE` ao perfil do usuário por um processo administrativo confiável.
@@ -40,4 +38,4 @@ atribua `ORGANIZADOR` ou `EQUIPE` ao perfil do usuário por um processo administ
 - `GET /relatorios/:eventoId` (organizador)
 
 As tentativas de check-in com token desconhecido são registradas sem evento associado. Por isso,
-`RegistroCheckin.eventoId` é opcional no schema e o banco deve receber essa alteração via migration.
+a coluna `registros_checkin.evento_id` aceita `NULL` no SQL em `sql/schema.sql`.

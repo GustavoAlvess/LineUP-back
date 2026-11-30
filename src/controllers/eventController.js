@@ -1,34 +1,73 @@
 import * as eventService from '../lib/services/eventService.js';
-import controllerHandler from '../lib/controllerHandler.js';
+import responderErroController from '../lib/controllerError.js';
 
-const listarPublicos = controllerHandler('Não foi possível listar os eventos publicados.', async (req, res) => {
-  res.json(await eventService.listarPublicos());
-});
+const listarPublicos = async (req, res, next) => {
+  try {
+    const eventos = await eventService.listarPublicos();
+    return res.json(eventos);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível listar os eventos publicados.');
+  }
+};
 
-const obterPublico = controllerHandler('Não foi possível buscar o evento.', async (req, res) => {
-  res.json(await eventService.obterPublico(req.params.eventoId));
-});
+const obterPublico = async (req, res, next) => {
+  try {
+    const evento = await eventService.obterPublico(req.params.eventoId);
+    return res.json(evento);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível buscar o evento.');
+  }
+};
 
-const listarDoOrganizador = controllerHandler('Não foi possível listar os eventos do organizador.', async (req, res) => {
-  res.json(await eventService.listarDoOrganizador(req.user.id));
-});
+const listarDoOrganizador = async (req, res, next) => {
+  try {
+    const eventos = await eventService.listarDoOrganizador(req.user.id);
+    return res.json(eventos);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível listar os eventos do organizador.');
+  }
+};
 
-const obterDoOrganizador = controllerHandler('Não foi possível buscar o evento do organizador.', async (req, res) => {
-  res.json(await eventService.obterDoOrganizador(req.params.eventoId, req.user.id));
-});
+const obterDoOrganizador = async (req, res, next) => {
+  try {
+    const evento = await eventService.obterDoOrganizador(req.params.eventoId, req.user.id);
+    return res.json(evento);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível buscar o evento do organizador.');
+  }
+};
 
-const criar = controllerHandler('Não foi possível criar o evento.', async (req, res) => {
-  res.status(201).json(await eventService.criar(req.user.id, req.body));
-});
+const criar = async (req, res, next) => {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) ||
+      Object.keys(req.body).length === 0) {
+    return res.status(400).json({ erro: 'O corpo da requisição não pode estar vazio.' });
+  }
 
-const atualizar = controllerHandler('Não foi possível atualizar o evento.', async (req, res) => {
-  res.json(await eventService.atualizar(req.params.eventoId, req.user.id, req.body));
-});
+  try {
+    const evento = await eventService.criar(req.user.id, req.body);
+    return res.status(201).json(evento);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível criar o evento.');
+  }
+};
 
-const remover = controllerHandler('Não foi possível remover o evento.', async (req, res) => {
-  await eventService.remover(req.params.eventoId, req.user.id);
-  res.status(204).end();
-});
+const atualizar = async (req, res, next) => {
+  try {
+    const evento = await eventService.atualizar(req.params.eventoId, req.user.id, req.body);
+    return res.json(evento);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível atualizar o evento.');
+  }
+};
+
+const remover = async (req, res, next) => {
+  try {
+    await eventService.remover(req.params.eventoId, req.user.id);
+    return res.status(204).end();
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível remover o evento.');
+  }
+};
 
 export {
   listarPublicos,

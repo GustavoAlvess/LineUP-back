@@ -1,7 +1,21 @@
-import prisma from '../prisma.js';
+import { query, withTransaction } from '../db.js';
 import { httpError } from '../errors.js';
 
 const STATUS_EVENTO = ['RASCUNHO', 'PUBLICADO', 'AO_VIVO', 'FINALIZADO'];
+const COLUNAS_EVENTO = `
+  id,
+  organizador_id AS "organizadorId",
+  titulo,
+  slug,
+  descricao,
+  categoria,
+  banner_url AS "bannerUrl",
+  local,
+  data_inicio AS "dataInicio",
+  data_fim AS "dataFim",
+  status,
+  criado_em AS "criadoEm"
+`;
 
 function slugify(texto) {
   return texto
@@ -23,9 +37,13 @@ function validarDatas(dataInicio, dataFim) {
 }
 
 async function buscarEventoDoOrganizador(eventoId, organizadorId) {
-  const evento = await prisma.evento.findFirst({
-    where: { id: eventoId, organizadorId },
-  });
+  const resultado = await query(
+    `SELECT ${COLUNAS_EVENTO}
+     FROM eventos
+     WHERE id = $1 AND organizador_id = $2`,
+    [eventoId, organizadorId],
+  );
+  const evento = resultado.rows[0];
   if (!evento) {
     throw httpError(404, 'Evento não encontrado.');
   }
@@ -33,23 +51,34 @@ async function buscarEventoDoOrganizador(eventoId, organizadorId) {
 }
 
 async function listarPublicos() {
-  return prisma.evento.findMany({
-    where: { status: { in: ['PUBLICADO', 'AO_VIVO'] } },
-    orderBy: { dataInicio: 'asc' },
-  });
+  const resultado = await query(
+    `SELECT ${COLUNAS_EVENTO}
+     FROM eventos
+     WHERE status IN ('PUBLICADO', 'AO_VIVO')
+     ORDER BY data_inicio ASC`,
+  );
+  return resultado.rows;
 }
 
 async function listarDoOrganizador(organizadorId) {
-  return prisma.evento.findMany({
-    where: { organizadorId },
-    orderBy: { criadoEm: 'desc' },
-  });
+  const resultado = await query(
+    `SELECT ${COLUNAS_EVENTO}
+     FROM eventos
+     WHERE organizador_id = $1
+     ORDER BY criado_em DESC`,
+    [organizadorId],
+  );
+  return resultado.rows;
 }
 
 async function obterPublico(eventoId) {
-  const evento = await prisma.evento.findFirst({
-    where: { id: eventoId, status: { in: ['PUBLICADO', 'AO_VIVO'] } },
-  });
+  const resultado = await query(
+    `SELECT ${COLUNAS_EVENTO}
+     FROM eventos
+     WHERE id = $1 AND status IN ('PUBLICADO', 'AO_VIVO')`,
+    [eventoId],
+  );
+  const evento = resultado.rows[0];
   if (!evento) {
     throw httpError(404, 'Evento não encontrado.');
   }
@@ -84,18 +113,24 @@ async function criar(organizadorId, dados = {}) {
     throw httpError(400, 'URL do banner inválida.');
   }
 
-  return prisma.evento.create({
-    data: {
+  const resultado = await query(
+    `INSERT INTO eventos
+      (organizador_id, titulo, slug, descricao, categoria, banner_url, local, data_inicio, data_fim)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING ${COLUNAS_EVENTO}`,
+    [
       organizadorId,
-      titulo: titulo.trim(),
+      titulo.trim(),
       slug,
-      descricao: dados.descricao || null,
-      categoria: categoria.trim(),
-      bannerUrl: dados.bannerUrl || null,
-      local: local.trim(),
-      ...datas,
-    },
-  });
+      dados.descricao || null,
+      categoria.trim(),
+      dados.bannerUrl || null,
+      local.trim(),
+      datas.dataInicio,
+      datas.dataFim,
+    ],
+  );
+  return resultado.rows[0];
 }
 
 async function atualizar(eventoId, organizadorId, dados = {}) {
@@ -138,23 +173,56 @@ async function atualizar(eventoId, organizadorId, dados = {}) {
   const inicio = dados.dataInicio === undefined ? evento.dataInicio : dados.dataInicio;
   const fim = dados.dataFim === undefined ? evento.dataFim : dados.dataFim;
   if (dados.dataInicio !== undefined || dados.dataFim !== undefined) {
-    Object.assign(data, validarDatas(inicio, fim));
+    const datas = validarDatas(inicio, fim);
+    data.dataInicio = datas.dataInicio;
+    data.dataFim = datas.dataFim;
   }
 
-  return prisma.evento.update({ where: { id: evento.id }, data });
+  const nomesColunas = {
+    titulo: 'titulo',
+    categoria: 'categoria',
+    local: 'local',
+    descricao: 'descricao',
+    bannerUrl: 'banner_url',
+    slug: 'slug',
+    status: 'status',
+    dataInicio: 'data_inicio',
+    dataFim: 'data_fim',
+  };
+  const valores = [];
+  const atribuicoes = Object.entries(data).map(([campo, valor]) => {
+    valores.push(valor);
+    return `${nomesColunas[campo]} = $${valores.length}`;
+  });
+  if (!atribuicoes.length) return evento;
+
+  valores.push(evento.id);
+  const resultado = await query(
+    `UPDATE eventos
+     SET ${atribuicoes.join(', ')}
+     WHERE id = $${valores.length}
+     RETURNING ${COLUNAS_EVENTO}`,
+    valores,
+  );
+  if (!resultado.rows[0]) throw httpError(404, 'Evento não encontrado.');
+  return resultado.rows[0];
 }
 
 async function remover(eventoId, organizadorId) {
   const evento = await buscarEventoDoOrganizador(eventoId, organizadorId);
-  await prisma.$transaction(async (tx) => {
-    const [inscricoes, checkins] = await Promise.all([
-      tx.inscricao.count({ where: { eventoId: evento.id } }),
-      tx.registroCheckin.count({ where: { eventoId: evento.id } }),
-    ]);
-    if (inscricoes || checkins) {
+  await withTransaction(async (client) => {
+    const resultado = await client.query(
+      `SELECT
+         (SELECT COUNT(*) FROM inscricoes WHERE evento_id = $1) AS inscricoes,
+         (SELECT COUNT(*) FROM registros_checkin WHERE evento_id = $1) AS checkins`,
+      [evento.id],
+    );
+    const { inscricoes, checkins } = resultado.rows[0];
+    if (Number(inscricoes) || Number(checkins)) {
       throw httpError(409, 'Eventos com ingressos ou check-ins não podem ser removidos.');
     }
-    await tx.evento.delete({ where: { id: evento.id } });
+    const removido = await client.query('DELETE FROM eventos WHERE id = $1', [evento.id]);
+    if (removido.rowCount !== 1) throw httpError(404, 'Evento não encontrado.');
   });
 }
 

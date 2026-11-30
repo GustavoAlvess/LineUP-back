@@ -48,3 +48,15 @@ test('retorna a mensagem contextual do controller para erros internos', async ()
   assert.equal(res.statusCode, 500);
   assert.deepEqual(res.body, { erro: 'Não foi possível criar o evento.' });
 });
+
+test('mapeia violação de unicidade do PostgreSQL para conflito', async () => {
+  const res = criarResponse();
+  const handler = controllerHandler('Não foi possível cadastrar o usuário.', async () => {
+    throw Object.assign(new Error('duplicate key'), { code: '23505' });
+  });
+
+  await handler({}, res, () => {});
+
+  assert.equal(res.statusCode, 409);
+  assert.deepEqual(res.body, { erro: 'Não foi possível cadastrar o usuário.' });
+});

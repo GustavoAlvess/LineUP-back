@@ -9,18 +9,19 @@ Crie um arquivo `.env` na raiz:
 ```env
 # Runtime: use a URI do Session pooler (porta 5432).
 DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@<POOLER_HOST>:5432/postgres"
-# Prisma Migrate: em redes IPv4, use a mesma URI do Session pooler.
+# Opcional: Prisma Migrate usa esta URI quando definida; caso contrário, usa DATABASE_URL.
 DIRECT_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@<POOLER_HOST>:5432/postgres"
 JWT_SECRET="uma-chave-aleatoria-longa"
 PORT=3000
 ```
 
-Copie a URI do Session pooler em **Supabase → Connect** e use-a em ambas as variáveis quando estiver em uma rede IPv4. A conexão Direct só deve ser usada em rede IPv6 ou com o add-on IPv4. Se a senha tiver caracteres especiais, codifique-os para URL.
+Copie a URI do Session pooler em **Supabase → Connect** para `DATABASE_URL`. Em redes IPv4, use essa mesma URI em `DIRECT_URL` ou deixe a variável definida apenas como `DATABASE_URL`. A conexão Direct só deve ser usada em rede IPv6 ou com o add-on IPv4. Se a senha tiver caracteres especiais, codifique-os para URL.
 
 Instale as dependências e crie/atualize o banco:
 
 ```sh
 npm install
+npx prisma generate
 npx prisma migrate dev --name init
 npm run dev
 ```

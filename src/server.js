@@ -9,11 +9,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
-app.get('/', (req, res) => res.json({
-  nome: 'LineUP API',
-  status: 'online',
-  health: '/health',
-}));
+app.get('/', (req, res) => res.send('API funcionando 🚀'));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 app.use(rotas);
 

@@ -26,8 +26,7 @@ app.use((error, req, res, next) => {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, () => console.log(`API LineUP disponível na porta ${port}.
-    Acesse: http://localhost:${port}`));
+  app.listen(port, () => console.log(`API LineUP disponível na porta ${port}. Acesse: https://lineup-api-4uep.onrender.com`));
 }
 
 export default app;

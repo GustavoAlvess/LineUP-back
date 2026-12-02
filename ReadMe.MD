@@ -24,6 +24,8 @@ npm run dev
 
 O schema é administrado pelo SQL executado no pgAdmin; a API usa `pg` para acessar o PostgreSQL. Este projeto não mantém migrations automáticas.
 
+Para habilitar upload de capas em um banco existente, execute `sql/adicionar_capa_evento.sql` antes de publicar a nova API. Capas de arquivo (JPG, PNG ou WebP de até 5 MB) são convertidas para WebP e armazenadas no PostgreSQL. Capas por link ficam registradas em `banner_url`.
+
 O cadastro público cria participantes. Para habilitar operações de organizador ou equipe,
 atribua `ORGANIZADOR` ou `EQUIPE` ao perfil do usuário por um processo administrativo confiável.
 

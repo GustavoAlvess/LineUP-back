@@ -1,5 +1,7 @@
 import { query, withTransaction } from '../db.js';
 import { httpError } from '../errors.js';
+import { randomUUID } from 'node:crypto';
+import { validarLinkCapa } from '../capaEvento.js';
 
 const STATUS_EVENTO = ['RASCUNHO', 'PUBLICADO', 'AO_VIVO', 'FINALIZADO'];
 const COLUNAS_EVENTO = `
@@ -89,7 +91,17 @@ async function obterDoOrganizador(eventoId, organizadorId) {
   return buscarEventoDoOrganizador(eventoId, organizadorId);
 }
 
-async function criar(organizadorId, dados = {}) {
+async function obterCapa(capaId) {
+  if (!/^[0-9a-f-]{36}$/.test(capaId)) throw httpError(404, 'Capa não encontrada.');
+  const resultado = await query(
+    'SELECT capa_imagem FROM eventos WHERE banner_url = $1 AND capa_imagem IS NOT NULL',
+    [`/eventos/capas/${capaId}`],
+  );
+  if (!resultado.rows[0]) throw httpError(404, 'Capa não encontrada.');
+  return resultado.rows[0].capa_imagem;
+}
+
+async function criar(organizadorId, dados = {}, capa) {
   const { titulo, categoria, local, dataInicio, dataFim } = dados;
   if (![titulo, categoria, local].every((valor) => typeof valor === 'string' && valor.trim())) {
     throw httpError(400, 'Título, categoria e local são obrigatórios.');
@@ -108,15 +120,12 @@ async function criar(organizadorId, dados = {}) {
       typeof dados.descricao !== 'string') {
     throw httpError(400, 'Descrição inválida.');
   }
-  if (dados.bannerUrl !== undefined && dados.bannerUrl !== null &&
-      (typeof dados.bannerUrl !== 'string' || dados.bannerUrl.length > 500)) {
-    throw httpError(400, 'URL do banner inválida.');
-  }
+  const bannerUrl = capa ? `/eventos/capas/${randomUUID()}` : validarLinkCapa(dados.bannerUrl);
 
   const resultado = await query(
     `INSERT INTO eventos
-      (organizador_id, titulo, slug, descricao, categoria, banner_url, local, data_inicio, data_fim)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      (organizador_id, titulo, slug, descricao, categoria, banner_url, local, data_inicio, data_fim, capa_imagem)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${COLUNAS_EVENTO}`,
     [
       organizadorId,
@@ -124,16 +133,17 @@ async function criar(organizadorId, dados = {}) {
       slug,
       dados.descricao || null,
       categoria.trim(),
-      dados.bannerUrl || null,
+      bannerUrl,
       local.trim(),
       datas.dataInicio,
       datas.dataFim,
+      capa ?? null,
     ],
   );
   return resultado.rows[0];
 }
 
-async function atualizar(eventoId, organizadorId, dados = {}) {
+async function atualizar(eventoId, organizadorId, dados = {}, capa) {
   const evento = await buscarEventoDoOrganizador(eventoId, organizadorId);
   const data = {};
   const camposTexto = ['titulo', 'categoria', 'local'];
@@ -150,15 +160,15 @@ async function atualizar(eventoId, organizadorId, dados = {}) {
       data[campo] = dados[campo].trim();
     }
   }
-  for (const [campo, limite] of [['descricao', null], ['bannerUrl', 500]]) {
-    if (dados[campo] !== undefined) {
-      if (dados[campo] !== null &&
-          (typeof dados[campo] !== 'string' ||
-           (limite !== null && dados[campo].length > limite))) {
-        throw httpError(400, `${campo} inválido.`);
-      }
-      data[campo] = dados[campo] || null;
+  if (dados.descricao !== undefined) {
+    if (dados.descricao !== null && typeof dados.descricao !== 'string') {
+      throw httpError(400, 'Descrição inválida.');
     }
+    data.descricao = dados.descricao || null;
+  }
+  if (capa || dados.bannerUrl !== undefined) {
+    data.bannerUrl = capa ? `/eventos/capas/${randomUUID()}` : validarLinkCapa(dados.bannerUrl);
+    data.capaImagem = capa ?? null;
   }
   if (dados.slug !== undefined || dados.titulo !== undefined) {
     const slug = slugify(dados.slug || dados.titulo || evento.titulo);
@@ -184,6 +194,7 @@ async function atualizar(eventoId, organizadorId, dados = {}) {
     local: 'local',
     descricao: 'descricao',
     bannerUrl: 'banner_url',
+    capaImagem: 'capa_imagem',
     slug: 'slug',
     status: 'status',
     dataInicio: 'data_inicio',
@@ -227,6 +238,7 @@ async function remover(eventoId, organizadorId) {
 }
 
 export {
+  obterCapa,
   listarPublicos,
   listarDoOrganizador,
   obterPublico,

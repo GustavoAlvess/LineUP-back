@@ -1,5 +1,18 @@
 import * as eventService from '../lib/services/eventService.js';
 import responderErroController from '../lib/controllerError.js';
+import { prepararCapa } from '../lib/capaEvento.js';
+
+const obterCapa = async (req, res, next) => {
+  try {
+    const imagem = await eventService.obterCapa(req.params.capaId);
+    return res.type('image/webp').set({
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+    }).send(imagem);
+  } catch (error) {
+    return responderErroController(error, res, next, 'Não foi possível carregar a capa do evento.');
+  }
+};
 
 const listarPublicos = async (req, res, next) => {
   try {
@@ -44,7 +57,7 @@ const criar = async (req, res, next) => {
   }
 
   try {
-    const evento = await eventService.criar(req.user.id, req.body);
+    const evento = await eventService.criar(req.user.id, req.body, await prepararCapa(req.file));
     return res.status(201).json(evento);
   } catch (error) {
     return responderErroController(error, res, next, 'Não foi possível criar o evento.');
@@ -53,7 +66,7 @@ const criar = async (req, res, next) => {
 
 const atualizar = async (req, res, next) => {
   try {
-    const evento = await eventService.atualizar(req.params.eventoId, req.user.id, req.body);
+    const evento = await eventService.atualizar(req.params.eventoId, req.user.id, req.body, await prepararCapa(req.file));
     return res.json(evento);
   } catch (error) {
     return responderErroController(error, res, next, 'Não foi possível atualizar o evento.');
@@ -70,6 +83,7 @@ const remover = async (req, res, next) => {
 };
 
 export {
+  obterCapa,
   listarPublicos,
   obterPublico,
   listarDoOrganizador,

@@ -22,6 +22,7 @@ CREATE TABLE public.eventos (
   descricao TEXT,
   categoria VARCHAR(100) NOT NULL,
   banner_url VARCHAR(500),
+  capa_imagem BYTEA,
   local VARCHAR(255) NOT NULL,
   data_inicio TIMESTAMP(3) NOT NULL,
   data_fim TIMESTAMP(3) NOT NULL,

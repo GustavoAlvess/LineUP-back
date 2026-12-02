@@ -1,5 +1,9 @@
 import jwt from 'jsonwebtoken';
 
+export function verificarToken(token) {
+  return jwt.verify(token, process.env.JWT_SECRET);
+}
+
 function authMiddleware(req, res, next) {
   const authorization = req.headers.authorization;
   const partes = authorization ? authorization.trim().split(/\s+/) : [];
@@ -14,7 +18,7 @@ function authMiddleware(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = verificarToken(token);
     if (!payload.id || !payload.perfil) {
       return res.status(401).json({ erro: 'Token de autenticação inválido.' });
     }

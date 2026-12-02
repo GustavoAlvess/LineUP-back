@@ -2,6 +2,10 @@ import { withTransaction } from '../db.js';
 import { validarTokenNfc } from '../nfcCrypto.js';
 import { httpError } from '../errors.js';
 
+function acessoNegado(status, mensagem, dados) {
+  return Object.assign(httpError(status, mensagem), { checkin: dados });
+}
+
 async function validar(dados = {}, usuario) {
   const { token_nfc: tokenNfc, nome_ponto_acesso: nomePontoAcesso,
     plataforma_dispositivo: plataformaDispositivo } = dados;
@@ -34,7 +38,9 @@ async function validar(dados = {}, usuario) {
 
     if (inscricao && usuario.perfil === 'ORGANIZADOR' &&
         inscricao.organizadorId !== usuario.id) {
-      throw httpError(403, 'Este ingresso não pertence a um evento seu.');
+      throw acessoNegado(403, 'Este ingresso não pertence a um evento seu.', {
+        resultado: 'SEM_PERMISSAO',
+      });
     }
 
     if (!inscricao || inscricao.status === 'CANCELADO') {
@@ -49,7 +55,7 @@ async function validar(dados = {}, usuario) {
           plataformaDispositivo || null,
         ],
       );
-      return { resultado: 'TOKEN_INVALIDO' };
+      return { resultado: 'TOKEN_INVALIDO', eventoId: inscricao?.eventoId, inscricaoId: inscricao?.id };
     }
 
     const atualizacao = inscricao.status === 'VALIDO'
@@ -75,14 +81,14 @@ async function validar(dados = {}, usuario) {
       ],
     );
 
-    return { resultado: checkinResultado, eventoId: inscricao.eventoId };
+    return { resultado: checkinResultado, eventoId: inscricao.eventoId, inscricaoId: inscricao.id };
   });
 
   if (resultado.resultado === 'TOKEN_INVALIDO') {
-    throw httpError(404, 'Ingresso inválido.');
+    throw acessoNegado(404, 'Ingresso inválido.', resultado);
   }
   if (resultado.resultado === 'JA_UTILIZADO') {
-    throw httpError(400, 'Este ingresso já foi utilizado.');
+    throw acessoNegado(400, 'Este ingresso já foi utilizado.', resultado);
   }
   return resultado;
 }

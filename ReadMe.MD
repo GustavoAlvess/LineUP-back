@@ -35,6 +35,8 @@ atribua `ORGANIZADOR` ou `EQUIPE` ao perfil do usuário por um processo administ
 - Lotes e inscrições em `/ingressos`
 - Programação e favoritos em `/programacao`
 - `POST /checkin/validar` (organizador/equipe), com `token_nfc`, `nome_ponto_acesso` e `plataforma_dispositivo`
+
+O servidor disponibiliza Socket.IO em `/socket.io`. O monitor se conecta com `auth: { token, ponto }`, usando o JWT de organizador ou equipe e o nome do ponto de acesso. O evento `checkin:resultado` é entregue aos monitores da mesma conta e ponto. O evento inclui `liberado`, `resultado`, `mensagem` e, quando disponíveis, `eventoId` e `inscricaoId`. A API sinaliza as leituras processadas com o cabeçalho `X-LineUP-Leitura-Processada: 1`.
 - `GET /relatorios/:eventoId` (organizador)
 
 As tentativas de check-in com token desconhecido são registradas sem evento associado. Por isso,
